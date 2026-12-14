@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TasKiro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    /* ── Visibility override: hidden elements must never intercept clicks ── */
+    [hidden] { display: none !important; pointer-events: none !important; }
+    .modal-hidden { display: none !important; pointer-events: none !important; }
+    .toast-hidden { display: none !important; pointer-events: none !important; }
+
+    /* Sidebar fixed height */
+    #sidebar { height: 100vh; overflow-y: auto; }
+
+    /* Smooth transitions */
+    .task-card { transition: box-shadow .15s, transform .15s; }
+    .task-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,.08); transform: translateY(-1px); }
+
+    /* Checkbox custom */
+    .task-check { width:18px; height:18px; border-radius:50%; border:2px solid #a78bfa; cursor:pointer;
+                  display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:.15s; }
+    .task-check.done { background:#7c3aed; border-color:#7c3aed; }
+    .task-check.done svg { display:block; }
+    .task-check svg { display:none; }
+
+    /* Strikethrough for completed */
+    .task-title.done { text-decoration:line-through; color:#9ca3af; }
+
+    /* Toast slide-in */
+    @keyframes slideIn { from { transform:translateX(110%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+    .toast-item { animation: slideIn .3s ease; }
+
+    /* Scrollbar thin */
+    ::-webkit-scrollbar { width:5px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:#e5e7eb; border-radius:10px; }
+
+    /* Priority dots */
+    .dot-urgent { background:#ef4444; }
+    .dot-high   { background:#f97316; }
+    .dot-medium { background:#eab308; }
+    .dot-low    { background:#22c55e; }
+
+    /* Active nav */
+    .nav-item.active { background:#ede9fe; color:#7c3aed; }
+    .nav-item.active svg { color:#7c3aed; }
+
+    /* Tag pill */
+    .tag-pill { display:inline-flex; align-items:center; gap:4px; padding:2px 8px;
+                border-radius:999px; font-size:11px; font-weight:500; }
+
+    /* Overlay */
+    .overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:40;
+               display:flex; align-items:center; justify-content:center; }
+
+    /* Dropdown */
+    .dropdown-menu { position:absolute; background:white; border:1px solid #e5e7eb;
+                     border-radius:10px; box-shadow:0 8px 30px rgba(0,0,0,.1);
+                     z-index:50; min-width:160px; overflow:hidden; }
+    .dropdown-menu button { display:flex; align-items:center; gap:8px; width:100%;
+                            padding:9px 14px; font-size:13px; color:#374151;
+                            transition:background .1s; text-align:left; }
+    .dropdown-menu button:hover { background:#f9fafb; }
+
+    /* Empty state */
+    .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center;
+                   gap:12px; padding:64px 24px; color:#9ca3af; text-align:center; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 h-full flex" style="font-family:'Inter',system-ui,sans-serif;">
+
+<!-- ════════════════════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════════════════ -->
+<aside id="sidebar" class="fixed left-0 top-0 w-64 bg-white border-r border-gray-100 flex flex-col z-30 select-none">
+
+  <!-- Logo -->
+  <div class="flex items-center gap-3 px-5 py-5 border-b border-gray-100">
+    <img src="https://kiro.dev/images/community/events/thumbnails/meetup2.svg"
+         alt="TasKiro Logo" class="w-8 h-8 rounded-lg object-cover" />
+    <span class="font-bold text-lg tracking-tight text-gray-900">TasKiro</span>
+    <span class="ml-auto text-xs bg-violet-100 text-violet-600 font-semibold px-2 py-0.5 rounded-full">Beta</span>
+  </div>
+
+  <!-- Search -->
+  <div class="px-4 py-3">
+    <div class="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+      <i data-lucide="search" class="w-4 h-4 text-gray-400"></i>
+      <input id="sidebar-search" type="text" placeholder="Search tasks…"
+             class="bg-transparent text-sm outline-none flex-1 text-gray-700 placeholder-gray-400" />
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="flex-1 px-3 py-1 space-y-0.5">
+    <p class="text-[10px] font-semibold uppercase tracking-widest text-gray-400 px-3 pt-2 pb-1">Menu</p>
+
+    <button onclick="navigate('dashboard')" data-view="dashboard"
+            class="nav-item active w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+      <i data-lucide="layout-dashboard" class="w-4 h-4 text-gray-500"></i> Dashboard
+    </button>
+    <button onclick="navigate('today')" data-view="today"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+      <i data-lucide="sun" class="w-4 h-4 text-gray-500"></i> Today
+      <span id="badge-today" class="ml-auto text-xs bg-violet-600 text-white font-semibold px-1.5 py-0.5 rounded-full hidden"></span>
+    </button>
+    <button onclick="navigate('all')" data-view="all"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+      <i data-lucide="list-checks" class="w-4 h-4 text-gray-500"></i> All Tasks
+    </button>
+    <button onclick="navigate('tags')" data-view="tags"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+      <i data-lucide="tag" class="w-4 h-4 text-gray-500"></i> Tags
+    </button>
+    <button onclick="navigate('trash')" data-view="trash"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+      <i data-lucide="trash-2" class="w-4 h-4 text-gray-500"></i> Trash
+      <span id="badge-trash" class="ml-auto text-xs bg-red-500 text-white font-semibold px-1.5 py-0.5 rounded-full hidden"></span>
+    </button>
+
+    <!-- Projects section -->
+    <p class="text-[10px] font-semibold uppercase tracking-widest text-gray-400 px-3 pt-4 pb-1 flex items-center justify-between">
+      Projects
+      <button onclick="openAddProject()" class="text-gray-400 hover:text-violet-600 transition-colors" title="New project">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+      </button>
+    </p>
+    <div id="project-nav-list" class="space-y-0.5"></div>
+  </nav>
+
+  <!-- User profile -->
+  <div class="px-4 py-4 border-t border-gray-100">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-violet-600 flex items-center justify-center text-white text-xs font-bold">SV</div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm font-semibold text-gray-800 truncate">Sri Vishnu</p>
+        <p class="text-xs text-gray-400 truncate">Free plan</p>
+      </div>
+      <button onclick="openSettings()" class="text-gray-400 hover:text-gray-600 transition-colors">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<!-- ════════════════════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════════════════ -->
+<main class="ml-64 flex-1 min-h-screen flex flex-col">
+
+  <!-- Top header bar -->
+  <header class="sticky top-0 bg-white border-b border-gray-100 z-20 px-8 py-4 flex items-center gap-4">
+    <div>
+      <h1 id="view-title" class="text-xl font-bold text-gray-900">Dashboard</h1>
+      <p id="view-subtitle" class="text-xs text-gray-400 mt-0.5">Overview of all your tasks</p>
+    </div>
+    <div class="ml-auto flex items-center gap-2">
+      <!-- Sort dropdown trigger -->
+      <div class="relative">
+        <button onclick="toggleDropdown('sort-dropdown')"
+                class="flex items-center gap-2 text-sm text-gray-600 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors">
+          <i data-lucide="arrow-up-down" class="w-4 h-4"></i> Sort
+        </button>
+        <div id="sort-dropdown" class="dropdown-menu modal-hidden" style="right:0;top:calc(100% + 6px);">
+          <button onclick="setSort('none');toggleDropdown('sort-dropdown')"><i data-lucide="minus" class="w-3.5 h-3.5 text-gray-400"></i> Default</button>
+          <button onclick="setSort('date-asc');toggleDropdown('sort-dropdown')"><i data-lucide="calendar-arrow-up" class="w-3.5 h-3.5 text-violet-500"></i> Due date (asc)</button>
+          <button onclick="setSort('date-desc');toggleDropdown('sort-dropdown')"><i data-lucide="calendar-arrow-down" class="w-3.5 h-3.5 text-violet-500"></i> Due date (desc)</button>
+          <button onclick="setSort('priority');toggleDropdown('sort-dropdown')"><i data-lucide="flame" class="w-3.5 h-3.5 text-orange-500"></i> Priority</button>
+          <button onclick="setSort('name');toggleDropdown('sort-dropdown')"><i data-lucide="a-large-small" class="w-3.5 h-3.5 text-blue-500"></i> Name (A–Z)</button>
+        </div>
+      </div>
+
+      <!-- Filter dropdown trigger -->
+      <div class="relative">
+        <button onclick="toggleDropdown('filter-dropdown')"
+                class="flex items-center gap-2 text-sm text-gray-600 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors">
+          <i data-lucide="filter" class="w-4 h-4"></i> Filter
+          <span id="filter-badge" class="hidden text-xs bg-violet-600 text-white rounded-full w-4 h-4 flex items-center justify-center">!</span>
+        </button>
+        <div id="filter-dropdown" class="dropdown-menu modal-hidden" style="right:0;top:calc(100% + 6px);min-width:200px;">
+          <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">Priority</p>
+          <button onclick="setFilter('priority','urgent');toggleDropdown('filter-dropdown')"><span class="w-2 h-2 rounded-full dot-urgent"></span> Urgent</button>
+          <button onclick="setFilter('priority','high');toggleDropdown('filter-dropdown')"><span class="w-2 h-2 rounded-full dot-high"></span> High</button>
+          <button onclick="setFilter('priority','medium');toggleDropdown('filter-dropdown')"><span class="w-2 h-2 rounded-full dot-medium"></span> Medium</button>
+          <button onclick="setFilter('priority','low');toggleDropdown('filter-dropdown')"><span class="w-2 h-2 rounded-full dot-low"></span> Low</button>
+          <p class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">Status</p>
+          <button onclick="setFilter('status','active');toggleDropdown('filter-dropdown')"><i data-lucide="circle" class="w-3.5 h-3.5 text-gray-400"></i> Active</button>
+          <button onclick="setFilter('status','done');toggleDropdown('filter-dropdown')"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-green-500"></i> Completed</button>
+          <div class="border-t border-gray-100 mt-1 pt-1">
+            <button onclick="clearFilter();toggleDropdown('filter-dropdown')"><i data-lucide="x" class="w-3.5 h-3.5 text-red-400"></i> Clear filter</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add task button -->
+      <button onclick="openAddTask()"
+              class="flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors shadow-sm">
+        <i data-lucide="plus" class="w-4 h-4"></i> New Task
+      </button>
+    </div>
+  </header>
+
+  <!-- Page content (views) -->
+  <div class="flex-1 px-8 py-6">
+
+    <!-- ── DASHBOARD VIEW ── -->
+    <section id="view-dashboard">
+      <!-- Stats row -->
+      <div class="grid grid-cols-4 gap-4 mb-7">
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Total</span>
+            <div class="w-8 h-8 rounded-lg bg-violet-50 flex items-center justify-center">
+              <i data-lucide="clipboard-list" class="w-4 h-4 text-violet-600"></i>
+            </div>
+          </div>
+          <p id="stat-total" class="text-2xl font-bold text-gray-900">0</p>
+          <p class="text-xs text-gray-400 mt-0.5">tasks created</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Done</span>
+            <div class="w-8 h-8 rounded-lg bg-green-50 flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-green-500"></i>
+            </div>
+          </div>
+          <p id="stat-done" class="text-2xl font-bold text-gray-900">0</p>
+          <p class="text-xs text-gray-400 mt-0.5">completed</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Pending</span>
+            <div class="w-8 h-8 rounded-lg bg-yellow-50 flex items-center justify-center">
+              <i data-lucide="clock" class="w-4 h-4 text-yellow-500"></i>
+            </div>
+          </div>
+          <p id="stat-pending" class="text-2xl font-bold text-gray-900">0</p>
+          <p class="text-xs text-gray-400 mt-0.5">in progress</p>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-100 p-5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Overdue</span>
+            <div class="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-red-500"></i>
+            </div>
+          </div>
+          <p id="stat-overdue" class="text-2xl font-bold text-gray-900">0</p>
+          <p class="text-xs text-gray-400 mt-0.5">past due date</p>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="bg-white rounded-xl border border-gray-100 p-5 mb-7">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-sm font-semibold text-gray-700">Overall Progress</span>
+          <span id="progress-pct" class="text-sm font-bold text-violet-600">0%</span>
+        </div>
+        <div class="h-2 bg-gray-100 rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-violet-600 rounded-full transition-all duration-500" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Recent tasks on dashboard -->
+      <div class="bg-white rounded-xl border border-gray-100 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-gray-700">Recent Tasks</h2>
+          <button onclick="navigate('all')" class="text-xs text-violet-600 hover:underline font-medium">View all</button>
+        </div>
+        <div id="dashboard-task-list" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ── TODAY VIEW ── -->
+    <section id="view-today" class="hidden">
+      <div id="today-task-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ── ALL TASKS VIEW ── -->
+    <section id="view-all" class="hidden">
+      <div id="all-task-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ── PROJECTS VIEW ── -->
+    <section id="view-project" class="hidden">
+      <div id="project-task-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ── TAGS VIEW ── -->
+    <section id="view-tags" class="hidden">
+      <div id="tags-list" class="space-y-6"></div>
+    </section>
+
+    <!-- ── TRASH VIEW ── -->
+    <section id="view-trash" class="hidden">
+      <div class="flex items-center justify-between mb-4">
+        <p class="text-sm text-gray-500">Deleted tasks are kept for 30 days.</p>
+        <button onclick="emptyTrash()"
+                class="flex items-center gap-2 text-sm text-red-600 border border-red-200 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors font-medium">
+          <i data-lucide="trash" class="w-4 h-4"></i> Empty Trash
+        </button>
+      </div>
+      <div id="trash-task-list" class="space-y-3"></div>
+    </section>
+
+  </div><!-- /page content -->
+</main>

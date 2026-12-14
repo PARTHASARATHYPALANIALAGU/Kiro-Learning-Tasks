@@ -1,0 +1,67 @@
+# Dependencies
+node_modules/
+*/node_modules/
+**/node_modules/
+.pnp
+.pnp.js
+
+# Build & distribution outputs
+dist/
+build/
+**/dist/
+**/build/
+.output/
+
+# Archives & large binary artifacts
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# Local SQLite databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+**/data/db.sqlite*
+!**/data/.gitkeep
+
+# Generated export outputs (preserve folder via .gitkeep)
+**/exports/*.json
+!**/exports/.gitkeep
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs & caches
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+*.tsbuildinfo
+
+# Testing & coverage
+coverage/
+.nyc_output/
+vitest.config.ts.timestamp-*
+vite.config.ts.timestamp-*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
